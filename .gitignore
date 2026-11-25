@@ -1,0 +1,43 @@
+# --- Secretos y credenciales ---
+.env
+.env.*
+!.env.example
+.streamlit/secrets.toml
+*.pem
+*.key
+*.crt
+*.p12
+*credentials*.json
+*secret*.json
+
+# --- Terraform (estado y variables sensibles) ---
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+*.tfvars.json
+crash.log
+
+# --- Entornos virtuales y Python ---
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+uv.lock
+
+# --- Jupyter ---
+.ipynb_checkpoints/
+
+# --- Logs y temporales ---
+*.log
+
+# --- Herramientas locales, IDE y sistema operativo ---
+.agents/
+.vscode/
+.idea/
+.DS_Store

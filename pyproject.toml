@@ -1,0 +1,33 @@
+[project]
+name = "prueba-tecnica-senior"
+version = "0.1.0"
+description = "Consultoría: Gestión de Costos Operativos en Proyectos de Construcción"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    
+    # Análisis de datos (EDA + Modelo)
+    "pandas>=2.1",
+    "numpy>=1.26",
+    "matplotlib>=3.8",
+    "seaborn>=0.13",
+    "plotly>=5.20",
+    "statsmodels>=0.14",
+    "scikit-learn>=1.4",
+    "kaleido>=0.2",
+
+    # Agente de IA (Entregable 3.3)
+    "langchain>=0.3",
+    "langchain-google-genai>=2.0",
+    "langgraph>=0.3",
+    "streamlit>=1.35",
+
+
+    # Notebooks
+    "nbformat>=5.9",
+    "ipykernel>=6.29",
+    "python-dotenv>=1.2.4",
+    "pydantic-settings>=2.16.3",
+    "ddgs>=9.16.1",
+
+]
