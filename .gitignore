@@ -9,7 +9,6 @@
 *.p12
 *credentials*.json
 *secret*.json
-uv.lock
 
 # --- Terraform (estado y variables sensibles) ---
 **/.terraform/
