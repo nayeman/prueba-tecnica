@@ -10,8 +10,8 @@ Tools disponibles para el agente LangChain:
 import csv
 import json
 from collections import defaultdict
+from datetime import datetime
 
-import pandas as pd
 from langchain.tools import tool
 
 from src.config import BACKTEST_PATH, DATA_DIR, FORECAST_PATH, MODELO_PATH, get_logger
@@ -24,10 +24,22 @@ def _get_last_monthly_actual(prefix: str) -> tuple[str, float] | None:
     hist_path = DATA_DIR / "historico_equipos.csv"
     if not hist_path.exists():
         return None
-    df = pd.read_csv(hist_path, parse_dates=["Date"]).sort_values("Date")
-    monthly = df.set_index("Date").resample("ME").mean()
-    last_row = monthly.iloc[-1]
-    return monthly.index[-1].strftime("%Y-%m"), float(last_row[f"Price_{prefix}"])
+
+    monthly: dict[str, list[float]] = defaultdict(list)
+    with open(hist_path, newline="", encoding="utf-8") as file:
+        for row in csv.DictReader(file):
+            try:
+                date = datetime.strptime(row["Date"], "%Y-%m-%d")
+                value = float(row[f"Price_{prefix}"])
+            except (KeyError, ValueError):
+                continue
+            monthly[date.strftime("%Y-%m")].append(value)
+
+    if not monthly:
+        return None
+    last_month = max(monthly)
+    values = monthly[last_month]
+    return last_month, sum(values) / len(values)
 
 
 @tool

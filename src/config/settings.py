@@ -24,22 +24,27 @@ load_dotenv(BASE_DIR / ".env", override=False)
 
 
 class Settings(BaseSettings):
-    """Secretos y parámetros cargados desde .env."""
+    """Secretos y parámetros cargados desde .env o entorno Azure."""
 
     google_api_key: str = Field(default="", alias="GOOGLE_API_KEY")
     openai_api_key: str = Field(default="", alias="OPENAI_API_KEY")
+    azure_openai_endpoint: str = Field(default="", alias="AZURE_OPENAI_ENDPOINT")
+    azure_openai_api_version: str = Field(default="2024-12-01-preview", alias="AZURE_OPENAI_API_VERSION")
+    azure_client_id: str = Field(default="", alias="AZURE_CLIENT_ID")
     llm_model_id: str = Field(default="google_genai:gemini-2.5-flash", alias="LLM_MODEL_ID")
     log_level: str = Field(default="INFO", alias="LOG_LEVEL")
 
     model_config = {"populate_by_name": True}
 
     def validate_llm_key(self) -> None:
-        """Valida que exista la clave correspondiente al proveedor LLM configurado."""
+        """Valida la configuración requerida según el proveedor LLM activo."""
         provider = self.llm_model_id.split(":")[0]
         if provider == "google_genai" and not self.google_api_key:
             raise ValueError("Falta GOOGLE_API_KEY en .env")
         if provider == "openai" and not self.openai_api_key:
             raise ValueError("Falta OPENAI_API_KEY en .env")
+        if provider == "azure_openai" and not self.azure_openai_endpoint:
+            raise ValueError("Falta AZURE_OPENAI_ENDPOINT para usar Azure OpenAI")
 
     def apply_to_env(self) -> None:
         """Exporta las claves al entorno para que LangChain las detecte."""

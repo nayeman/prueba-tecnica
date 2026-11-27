@@ -8,7 +8,7 @@ Uso:
     agente = construir_agente()
 
 Levantar UI:
-    uv run streamlit run src/agent/app.py
+    uv run python -m uvicorn src.agent.app:app --port 8501
 """
 
 from src.agent.agent import construir_agente
