@@ -11,7 +11,7 @@ flowchart LR
     A["Fuentes CSV<br/>(X, Y, Z, Histórico)"] --> B["Azure Data Lake Gen2<br/>(raw / curated / output)"]
     B --> C["Pipeline Analítico<br/>(analysis.py + forecast.py)"]
     C --> B
-    ACR["Azure Container Registry<br/>(Imagen Docker)"] --> D["Azure Container Apps<br/>(Agente Streamlit :8501)"]
+    ACR["Azure Container Registry<br/>(Imagen Docker)"] --> D["Azure Container Apps<br/>(Agente de IA :8501)"]
     B --> D
     KV["Azure Key Vault<br/>(Secretos con RBAC)"] -.-> D
     ID["User-Assigned Identity<br/>(AcrPull + RBAC)"] -.-> D
@@ -29,7 +29,7 @@ flowchart LR
 |---|---|---|
 | **Almacenamiento** | Azure Data Lake Storage Gen2 (`storage-account`) | Guarda los CSV originales (`raw/`), datos limpios (`curated/`) y resultados del modelo (`output/forecast.csv`, `modelo_coeficientes.json`). |
 | **Registro de contenedores** | Azure Container Registry (`container-registry`) | Almacena la imagen Docker del proyecto (`cost-intelligence`). |
-| **Cómputo y exposición** | Azure Container Apps (`container-apps`) | Ejecuta el pipeline y sirve la interfaz del Agente de IA en Streamlit (puerto `8501`, con `scale-to-zero` en desarrollo). |
+| **Cómputo y exposición** | Azure Container Apps (`container-apps`) | Sirve la interfaz web del Agente de IA (puerto `8501`, con `scale-to-zero` en desarrollo). El pipeline analítico se ejecuta por fuera y sus artefactos viajan en la imagen. |
 | **Modelo de lenguaje** | Azure OpenAI (`azure-openai`) | Potencia el razonamiento y la conversación del agente (`gpt-4.1-mini`). |
 | **Seguridad e identidad** | Key Vault + User-Assigned Identity | Gestiona secretos y permisos RBAC (`AcrPull`, `Key Vault Secrets User`, `Cognitive Services OpenAI User`, `Storage Blob Data Contributor`) sin credenciales en código. |
 | **Monitoreo** | Log Analytics Workspace (`monitoring`) | Centraliza logs del contenedor y alertas ante fallos de despliegue. |

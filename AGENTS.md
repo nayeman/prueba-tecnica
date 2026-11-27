@@ -65,7 +65,7 @@ Resolver de principio a fin el caso de consultoría ([`docs/01-caso/Caso consult
 ├── src/
 │   ├── config/               # settings.py (.env) y logger.py
 │   ├── pipeline/             # Limpieza, análisis, pronóstico y exportación
-│   └── agent/                # Herramientas, agente LangChain y UI Streamlit
+│   └── agent/                # Herramientas, agente LangChain y UI web (Starlette)
 ├── docs/
 │   ├── 01-caso/              # Enunciado original (MD y PDF)
 │   ├── 03-informes/          # Informe final del caso
@@ -85,7 +85,7 @@ uv run jupyter nbconvert --to notebook --execute --inplace notebooks/03-modelos-
 
 # Ejecutar pipeline Python y levantar agente
 uv run python -m src.pipeline.main
-uv run streamlit run src/agent/app.py
+uv run python -m uvicorn src.agent.app:app --port 8501
 
 # Validar Terraform (por entorno)
 terraform -chdir=terraform/environments/dev fmt -check -recursive

@@ -19,7 +19,7 @@ Solución end-to-end para explicar qué materias primas (`X`, `Y`, `Z`) determin
 |---|---|---|---|
 | 1 | Notebooks paso a paso (EDA, Selección, Modelos) | [`notebooks/`](notebooks/) | Abrir `01`, `02` y `03` en Jupyter / VS Code |
 | 2 | Pipeline reproducible (`assets/` + `output/`) | [`src/pipeline/`](src/pipeline/) | `uv run python -m src.pipeline.main` |
-| 3 | Agente de IA (LangChain + Streamlit) | [`src/agent/`](src/agent/) | `uv run streamlit run src/agent/app.py` |
+| 3 | Agente de IA (LangChain + UI web) | [`src/agent/`](src/agent/) | `uv run python -m uvicorn src.agent.app:app --port 8501` |
 | 4 | Arquitectura Azure, costos e IA vs. Agente + Guía despliegue | [`docs/04-arquitectura/01-arquitectura-cloud-azure.md`](docs/04-arquitectura/01-arquitectura-cloud-azure.md), [`docs/02-guias/01-despliegue-azure-terraform.md`](docs/02-guias/01-despliegue-azure-terraform.md) y [`terraform/`](terraform/README.md) | `terraform -chdir=terraform/environments/dev validate` |
 | 5 | Informe final con visualizaciones | [`docs/03-informes/01-informe-final.md`](docs/03-informes/01-informe-final.md) | Lectura directa |
 
@@ -27,7 +27,7 @@ Solución end-to-end para explicar qué materias primas (`X`, `Y`, `Z`) determin
 
 ## Ejecución rápida local
 
-Requisitos: Python `>= 3.12`, `uv` y una API key de Gemini ([aistudio.google.com](https://aistudio.google.com)).
+Requisitos: Python `>= 3.13`, `uv` y una API key de Gemini ([aistudio.google.com](https://aistudio.google.com)).
 
 ```bash
 # 1. Instalar dependencias
@@ -40,8 +40,10 @@ cp .env.example .env
 uv run python -m src.pipeline.main
 
 # 4. Levantar Agente de IA en http://localhost:8501
-uv run streamlit run src/agent/app.py
+uv run python -m uvicorn src.agent.app:app --port 8501
 ```
+
+> **Despliegue en Azure:** la app se publica en Container Apps con Azure OpenAI (`gpt-4.1-mini`) e Identidad Administrada, sin API keys en el contenedor. Pasos completos en [`docs/02-guias/01-despliegue-azure-terraform.md`](docs/02-guias/01-despliegue-azure-terraform.md).
 
 > **Nota sobre búsqueda externa en el Agente:** La tool `buscar_noticias_mercado` está registrada y lista, pero en pausa intencional porque en los datos del caso las materias primas (`X, Y, Z`) y equipos (`1, 2`) están anonimizados.
 
@@ -62,9 +64,11 @@ uv run streamlit run src/agent/app.py
 ├── src/
 │   ├── config/                    # settings.py (.env) y logger.py
 │   ├── pipeline/                  # analysis.py, forecast.py y main.py
-│   └── agent/                     # tools.py, agent.py y app.py (Streamlit)
+│   └── agent/                     # tools.py, agent.py, app.py (UI web) y static/
+├── docker/                        # Dockerfile multi-stage del Agente
 ├── docs/
 │   ├── 01-caso/                   # Enunciado original
+│   ├── 02-guias/                  # Guía de despliegue en Azure
 │   ├── 03-informes/               # 01-informe-final.md (7 secciones + gráficas)
 │   └── 04-arquitectura/           # 01-arquitectura-cloud-azure.md + estimación mensual
 └── terraform/                     # IaC modular Azure (dev, stg, prod)
