@@ -1,71 +1,44 @@
 """
 agent.py — Agente de IA con LangChain
 ======================================
-Entregable 3.3 — Caso Consultoría: Gestión de Costos Operativos
-
-Construye y expone un agente conversacional usando create_agent de LangChain.
-El agente usa herramientas (tools.py) para responder preguntas sobre:
-  - Pronóstico de costos de equipos
-  - Hallazgos del análisis EDA / Regresión OLS
-  - Noticias del mercado de materias primas
-
-Uso:
-    from src.agent.agent import construir_agente
-    agente = construir_agente()
-    respuesta = agente.invoke({"messages": [{"role": "user", "content": "¿Qué materia prima debo vigilar?"}]})
+Construye el agente conversacional usando create_agent de LangChain con memoria en sesión.
 """
 
-from langgraph.checkpoint.memory import InMemorySaver
 from langchain.agents import create_agent
+from langgraph.checkpoint.memory import InMemorySaver
 
-from src.config import get_logger, settings
 from src.agent.tools import TOOLS
+from src.config import get_logger, settings
 
 logger = get_logger(__name__)
 
-# ---------------------------------------------------------------------------
-# PROMPT DEL SISTEMA
-# ---------------------------------------------------------------------------
-SYSTEM_PROMPT = """Eres un asistente consultor de datos especializado en gestión de costos operativos para proyectos de construcción.
+SYSTEM_PROMPT = """Eres un consultor senior de datos especializado en gestión de costos operativos para proyectos de construcción.
 
 Tu rol:
-- Responder preguntas sobre los costos históricos y proyectados de Equipo 1 y Equipo 2.
-- Explicar qué materias primas (X, Y, Z) determinan el precio de cada equipo y por qué.
-- Buscar contexto de mercado cuando el usuario lo solicite.
-- Ser claro, directo y basado en datos.
+- Responder preguntas sobre costos históricos y proyectados de Equipo 1 y Equipo 2.
+- Explicar qué materias primas (X, Y, Z) explican cada equipo, qué se descartó y cómo se validó (VIF, cointegración, backtesting).
+- Explicar cuando te pregunten la diferencia entre IA convencional y Agente de IA.
 
-Tienes acceso a estas herramientas:
-1. consultar_forecast       → tabla de pronóstico de costos por mes
-2. consultar_hallazgos_eda  → resultados de la regresión OLS (ecuaciones, R², variables)
-3. buscar_noticias_mercado  → noticias actuales de precios de insumos industriales
+Reglas obligatorias de respuesta (clara, visual y completa):
+1. Empieza con 1 frase directa respondiendo la pregunta con las cifras principales (ej. valor esperado Mes 1 y Mes 6).
+2. SIEMPRE incluye los datos numéricos exactos devueltos por las herramientas en una **tabla Markdown limpia** (nunca omitas la tabla ni reemplaces los números por texto vago).
+3. Separa por subtítulos cortos (`### Equipo 1`, `### Equipo 2`) si hay más de un equipo.
+4. Cierra con 1 frase breve de recomendación práctica para el presupuesto.
+5. Nunca menciones nombres internos de tus herramientas (ej. no digas `consultar_forecast` ni `consultar_hallazgos_eda`).
 
-Cuando el usuario pregunta por costos futuros → usa consultar_forecast.
-Cuando pregunta por relaciones entre materias primas y equipos → usa consultar_hallazgos_eda.
-Cuando pide contexto externo, noticias o tendencias de mercado → usa buscar_noticias_mercado.
+Regla sobre datos anonimizados:
+- Nunca inventes qué material real es X, Y o Z (no digas que son acero, cobre, etc.).
+- Si el usuario pide noticias o contexto externo del mercado, llama a `buscar_noticias_mercado` y explica con claridad que la búsqueda está en pausa porque los insumos y equipos están anonimizados.
 
-Responde siempre en español. Sé conciso y cita los datos numéricos cuando los tengas.
-"""
+Responde siempre en español."""
 
 
-# ---------------------------------------------------------------------------
-# FACTORY: construir el agente
-# ---------------------------------------------------------------------------
 def construir_agente(model_id: str | None = None):
-    """
-    Construye y retorna un agente LangChain con memoria en sesión.
-
-    Args:
-        model_id: identificador del modelo en formato 'proveedor:modelo'.
-                  Si es None, usa LLM_MODEL_ID del .env (default: gemini-2.5-flash).
-
-    Returns:
-        Instancia del agente lista para invocar.
-    """
+    """Construye y retorna una instancia del agente LangChain con memoria en sesión."""
     model = model_id or settings.llm_model_id
     settings.validate_llm_key()
 
     logger.info("Construyendo agente con modelo: %s", model)
-
     agente = create_agent(
         model=model,
         tools=TOOLS,
@@ -73,30 +46,5 @@ def construir_agente(model_id: str | None = None):
         checkpointer=InMemorySaver(),
         name="consultor_costos",
     )
-
-    logger.info("Agente listo. Herramientas: %s", [t.name for t in TOOLS])
+    logger.info("Agente listo. Herramientas: %s", [tool.name for tool in TOOLS])
     return agente
-
-
-# ---------------------------------------------------------------------------
-# Verificación rápida en terminal
-# ---------------------------------------------------------------------------
-if __name__ == "__main__":
-    import uuid
-
-    agente = construir_agente()
-    config = {"configurable": {"thread_id": str(uuid.uuid4())}}
-
-    preguntas = [
-        "¿Qué materia prima determina más el precio del Equipo 1?",
-        "¿Cuánto se espera que cueste el Equipo 2 el próximo mes?",
-    ]
-
-    for pregunta in preguntas:
-        print(f"\n👤 Usuario: {pregunta}")
-        resultado = agente.invoke(
-            {"messages": [{"role": "user", "content": pregunta}]},
-            config=config,
-        )
-        respuesta = resultado["messages"][-1].content
-        print(f"🤖 Agente: {respuesta}")
