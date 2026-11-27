@@ -1,0 +1,19 @@
+# Copiar a terraform.tfvars local (excluido de Git). No guardar secretos aquí.
+
+environment            = "dev"
+project_name           = "cost-intelligence"
+owner_email            = "owner@example.com"
+cost_center            = "CC-000100"
+location               = "eastus2"
+resource_group_name    = "rg-cost-intelligence-dev"
+container_app_name     = "ca-cost-agent"
+acr_name_prefix        = "acrcostint"
+storage_account_prefix = "stcostint"
+image_tag              = ""
+openai_model_name      = "gpt-4.1-mini"
+openai_model_version   = "2025-04-14"
+openai_capacity        = 10
+min_replicas           = 0
+max_replicas           = 1
+alerts_enabled         = false
+alert_email            = ""
