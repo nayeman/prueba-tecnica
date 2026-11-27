@@ -1,0 +1,26 @@
+# El build usa el .dockerignore de la raíz del repositorio.
+# Este archivo se mantiene sincronizado por claridad.
+.git/
+.venv/
+.agents/
+.vscode/
+.idea/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.ipynb_checkpoints/
+*.log
+.env
+.env.*
+!.env.example
+notebooks/
+docs/
+assets/
+terraform/
+*.tfstate*
+*.tfvars
+*.tfplan
+.DS_Store
+**/.DS_Store
