@@ -1,27 +1,38 @@
 """
-src/agent/tools.py — Herramientas del Agente de IA
-=================================================
+src/agent/tools.py — Herramientas del Agente de Costos
+====================================================
 Tools disponibles para el agente LangChain:
-  - consultar_forecast       -> pronóstico mensual a 6 meses + intervalos IC 80% y 95%
-  - consultar_hallazgos_eda  -> ecuaciones OLS, VIF, cointegración y métricas de backtesting
+  - consultar_forecast       -> pronóstico mensual a 6 meses + referencia actual + rangos 80%/95%
+  - consultar_hallazgos_eda  -> relación de insumos (X, Y, Z) por equipo y precisión histórica
   - buscar_noticias_mercado  -> preparada para búsqueda externa (en pausa por insumos anónimos)
-  - explicar_diferencia_ia   -> explica IA convencional vs. Agente de IA en este caso
 """
 
 import csv
 import json
 from collections import defaultdict
 
+import pandas as pd
 from langchain.tools import tool
 
-from src.config import BACKTEST_PATH, FORECAST_PATH, MODELO_PATH, get_logger
+from src.config import BACKTEST_PATH, DATA_DIR, FORECAST_PATH, MODELO_PATH, get_logger
 
 logger = get_logger(__name__)
 
 
+def _get_last_monthly_actual(prefix: str) -> tuple[str, float] | None:
+    """Retorna (mes, promedio_mensual) del último mes real registrado para el equipo."""
+    hist_path = DATA_DIR / "historico_equipos.csv"
+    if not hist_path.exists():
+        return None
+    df = pd.read_csv(hist_path, parse_dates=["Date"]).sort_values("Date")
+    monthly = df.set_index("Date").resample("ME").mean()
+    last_row = monthly.iloc[-1]
+    return monthly.index[-1].strftime("%Y-%m"), float(last_row[f"Price_{prefix}"])
+
+
 @tool
 def consultar_forecast(equipo: str) -> str:
-    """Retorna el pronóstico mensual a 6 meses (IC 80% y 95%) para 'Equipo1' o 'Equipo2'."""
+    """Retorna la referencia actual y el pronóstico a 6 meses (estimación central, límites 80% y 95%) para 'Equipo1' o 'Equipo2'."""
     if not FORECAST_PATH.exists():
         return "El forecast aún no existe. Ejecuta: uv run python -m src.pipeline.main"
 
@@ -41,58 +52,61 @@ def consultar_forecast(equipo: str) -> str:
             for col in cols:
                 monthly[month][col].append(float(row[f"{prefix}_{col}"]))
 
-    lines = [
-        f"### Pronóstico mensual — {prefix}",
-        "| Mes | Esperado | IC 80% | IP 95% |",
-        "|---|---:|---|---|",
-    ]
-    for month, bucket in sorted(monthly.items()):
+    sorted_months = sorted(monthly.items())
+    actual_info = _get_last_monthly_actual(prefix)
+    last_val = actual_info[1] if actual_info else None
+
+    lines = [f"{prefix} — Pronóstico 6 meses"]
+    if actual_info:
+        lines.append(f"Valor actual ({actual_info[0]}): ${actual_info[1]:.2f}")
+
+    for idx, (month, bucket) in enumerate(sorted_months, start=1):
         mean_val = sum(bucket["mean"]) / len(bucket["mean"])
         lo80 = sum(bucket["lower_80"]) / len(bucket["lower_80"])
         hi80 = sum(bucket["upper_80"]) / len(bucket["upper_80"])
         lo95 = sum(bucket["lower_95"]) / len(bucket["lower_95"])
         hi95 = sum(bucket["upper_95"]) / len(bucket["upper_95"])
+        delta_txt = ""
+        if last_val is not None:
+            delta_pct = (mean_val - last_val) / last_val * 100
+            direction = "sube" if delta_pct > 0 else "baja"
+            delta_txt = f" | vs actual: {delta_pct:+.2f}% ({direction})"
         lines.append(
-            f"| {month} | ${mean_val:.2f} | ${lo80:.2f} – ${hi80:.2f} | ${lo95:.2f} – ${hi95:.2f} |"
+            f"Mes {idx} ({month}): Estimación central ${mean_val:.2f}{delta_txt} | "
+            f"IC 80% [${lo80:.2f} a ${hi80:.2f}] | "
+            f"Límite inferior 95%: ${lo95:.2f} | Límite superior 95%: ${hi95:.2f}"
         )
     return "\n".join(lines)
 
 
 @tool
 def consultar_hallazgos_eda(pregunta: str = "") -> str:
-    """Retorna hallazgos del EDA, VIF, cointegración, pesos OLS y métricas de backtesting."""
+    """Retorna qué materias primas explican cada equipo, qué insumo es ruido y el error histórico."""
     if not MODELO_PATH.exists():
         return "Aún no se ha generado el resumen del modelo. Ejecuta: uv run python -m src.pipeline.main"
 
     with open(MODELO_PATH, encoding="utf-8") as file:
         summary = json.load(file)
 
-    lines = ["Hallazgos Estadísticos y de Modelado"]
-    if "vif" in summary:
-        vif_text = ", ".join(f"{k}={v}" for k, v in summary["vif"].items())
-        lines.append(f"VIF (colinealidad < 5): {vif_text}")
-
+    lines = ["Hallazgos sobre insumos y equipos:"]
     for name, info in summary.get("equipos", {}).items():
         lines.append(
-            f"\n{name}: R²_adj = {info['r2_adj']} | RMSE diario = {info['rmse_diario']} | "
-            f"Variables = {', '.join(info['variables'])}"
+            f"- {name}: R²_adj = {info['r2_adj']} | Insumos relevantes = {', '.join(info['variables'])}"
         )
         for var, beta in info["coeficientes"].items():
-            lines.append(f"  {var:<12} beta = {beta:.4f}")
+            if var != "const":
+                lines.append(f"  * Peso de {var}: {beta:.4f}")
 
     if BACKTEST_PATH.exists():
         with open(BACKTEST_PATH, encoding="utf-8") as file:
             backtest = json.load(file)
-        lines.append("\nBacktesting 12 meses (mensual):")
         for row in backtest:
-            lines.append(
-                f"  {row['equipo']} | {row['modelo']:<16} | "
-                f"MAPE Train={row['mape_train_pct']}% | MAPE Test={row['mape_test_pct']}% | MAE={row['mae_test']}"
-            )
+            if row["modelo"] == "Regresión Lineal":
+                lines.append(
+                    f"- Precisión {row['equipo']} (últimos 12 meses): MAPE = {row['mape_test_pct']}% (MAE = ${row['mae_test']})"
+                )
 
-    lines.append("\nConclusión clave:")
-    lines.append("  - Equipo 1: ~20% X + ~80% Y (Z descartada, p = 0.999).")
-    lines.append("  - Equipo 2: ~33% X + ~34% Y + ~33% Z (todas significativas, p < 0.001).")
+    lines.append("- Descarte: en Equipo 1, la materia prima Z no influye (p = 0.999).")
     return "\n".join(lines)
 
 
@@ -109,17 +123,4 @@ def buscar_noticias_mercado(query: str = "") -> str:
     )
 
 
-@tool
-def explicar_diferencia_ia(pregunta: str = "") -> str:
-    """Explica la diferencia entre IA convencional (modelos ML) y un Agente de IA en esta solución."""
-    return (
-        "Diferencia clave en esta solución:\n"
-        "1. IA convencional (Regresión Lineal + Suavizamiento Exponencial): recibe datos numéricos históricos "
-        "y calcula un resultado fijo (coeficientes y pronóstico de precios a 6 meses).\n"
-        "2. Agente de IA (este asistente con LangChain): razona sobre la pregunta del usuario, decide de forma "
-        "autónoma qué herramienta usar (forecast, hallazgos estadísticos o búsqueda externa), conserva memoria "
-        "de la conversación y traduce cifras técnicas en recomendaciones claras de negocio."
-    )
-
-
-TOOLS = [consultar_forecast, consultar_hallazgos_eda, buscar_noticias_mercado, explicar_diferencia_ia]
+TOOLS = [consultar_forecast, consultar_hallazgos_eda, buscar_noticias_mercado]
