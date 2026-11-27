@@ -44,7 +44,7 @@ En esta solución conviven dos enfoques distintos que se complementan:
 |---|---|---|
 | **Qué hace aquí** | Calcula pesos (`OLS`) y proyecta precios a 6 meses (`Regresión Lineal + ETS`). | Responde preguntas de negocio combinando resultados propios, explicaciones y contexto. |
 | **Autonomía** | Ninguna: recibe una tabla y devuelve un cálculo fijo. | Decide por sí solo qué herramienta consultar según la pregunta del usuario. |
-| **Uso de herramientas** | No llama sistemas externos. | Orquesta `consultar_forecast`, `consultar_hallazgos_eda`, `explicar_diferencia_ia` y `buscar_noticias_mercado`. |
+| **Uso de herramientas** | No llama sistemas externos. | Orquesta `consultar_forecast`, `consultar_hallazgos_eda` y `buscar_noticias_mercado`. |
 | **Memoria** | Sin estado entre ejecuciones. | Conserva el hilo de la conversación (`InMemorySaver`) para responder repreguntas. |
 | **Capacidad de acción** | Predice números. | Interpreta cifras, alerta incertidumbres (IC 95%) y señala límites reales (como la anonimización de `X, Y, Z`). |
 
