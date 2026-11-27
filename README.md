@@ -1,90 +1,71 @@
-# Consultoría 1 — Gestión de Costos Operativos
+# Consultoría 1 — Gestión de Costos Operativos en Construcción
 
-Analizamos el histórico de precios de dos equipos de construcción (`Equipo 1` y `Equipo 2`) frente a tres materias primas (`X`, `Y`, `Z`) para identificar qué insumos determinan cada costo, descartar el ruido, proyectar precios a 6 meses con intervalos de confianza y exponer los hallazgos mediante un Agente de IA.
-
----
-
-## Qué hicimos (resumen directo)
-
-1. **Limpieza y análisis** ([`analysis.py`](src/pipeline/analysis.py) y [`01-analisis-exploratorio-eda.ipynb`](notebooks/01-analisis-exploratorio-eda.ipynb)): Estandarizamos las fuentes (`Y.csv` con BOM, `;` y coma decimal; `Z.csv` con columnas invertidas) y corrimos regresiones OLS sobre `historico_equipos.csv` (2010–2023).
-   - **Equipo 1:** explicado en ~80 % por **Y** y ~20 % por **X** (`R² = 0.9947`); **Z** no aporta señal ($p = 0.9989$) y se descarta.
-   - **Equipo 2:** explicado en proporciones similares (~33 % cada una) por **X, Y y Z** (`R² = 0.9915`).
-2. **Proyección a 6 meses** ([`forecast.py`](src/pipeline/forecast.py)): Proyectamos cada materia prima con `SARIMAX(1,1,1)` y propagamos los intervalos de confianza (80 % y 95 %) hacia ambos equipos en `output/forecast.csv`.
-3. **Agente de IA** ([`src/agent/`](src/agent/)): Asistente conversacional con LangChain (`create_agent`) + Streamlit que consulta el forecast, los coeficientes OLS y noticias recientes del mercado.
-4. **Arquitectura Azure e informe** ([`docs/`](docs/)): Diseño propuesto en Azure, diferencia entre ML tradicional vs. Agente de IA e informe ejecutivo completo.
+Solución end-to-end para explicar qué materias primas (`X`, `Y`, `Z`) determinan el costo de dos equipos críticos (`Equipo 1` y `Equipo 2`), proyectar sus precios a **6 meses** con intervalos de predicción, consultar hallazgos mediante un **Agente de IA** y provisionar la infraestructura propuesta en **Azure** con Terraform.
 
 ---
 
-## Entregables del caso
+## Hallazgos y resultados principales
+
+- **Equipo 1:** explicado en `~20%` por `X` y `~80%` por `Y` (`R²_adj = 0.9947`); `Z` es ruido (`p = 0.999`) y se descarta.
+- **Equipo 2:** explicado en proporciones similares (`~33%` cada una) por `X`, `Y` y `Z` (`R²_adj = 0.9915`).
+- **Backtesting mensual (12 meses):** la **Regresión Lineal** superó a Random Forest y SARIMAX sin sobreajuste (`MAPE Test = 0.32%` en Equipo 1 y `0.14%` en Equipo 2).
+- **Proyección a 6 meses (`2023-09` a `2024-02`):** primero se proyectan `X, Y, Z` con Suavizamiento Exponencial amortiguado (sin fuga de datos) y se propaga su incertidumbre al `80%` y `95%` en [`output/forecast.csv`](output/forecast.csv).
+
+---
+
+## Entregables del proyecto
 
 | # | Entregable | Ubicación | Cómo verlo o ejecutarlo |
 |---|---|---|---|
-| 1 | Código funcional (EDA + OLS) | [`notebooks/01-analisis-exploratorio-eda.ipynb`](notebooks/01-analisis-exploratorio-eda.ipynb), [`src/pipeline/analysis.py`](src/pipeline/analysis.py) | `uv run python -m src.pipeline.analysis` |
-| 2 | Proyección de costos (SARIMAX) | [`src/pipeline/forecast.py`](src/pipeline/forecast.py) | `uv run python -m src.pipeline.forecast` |
+| 1 | Notebooks paso a paso (EDA, Selección, Modelos) | [`notebooks/`](notebooks/) | Abrir `01`, `02` y `03` en Jupyter / VS Code |
+| 2 | Pipeline reproducible (`assets/` + `output/`) | [`src/pipeline/`](src/pipeline/) | `uv run python -m src.pipeline.main` |
 | 3 | Agente de IA (LangChain + Streamlit) | [`src/agent/`](src/agent/) | `uv run streamlit run src/agent/app.py` |
-| 4 | Arquitectura cloud (Azure) | [`docs/04-arquitectura/01-arquitectura-cloud-azure.md`](docs/04-arquitectura/01-arquitectura-cloud-azure.md) | Lectura directa (Mermaid) |
-| 5 | Informe final | [`docs/03-informes/01-informe-final.md`](docs/03-informes/01-informe-final.md) | Lectura directa (7 secciones) |
-| 6 | Caso original (PDF) | [`docs/01-caso/`](docs/01-caso/) | Abrir el PDF |
+| 4 | Arquitectura Azure + Costos + IaC | [`docs/04-arquitectura/01-arquitectura-cloud-azure.md`](docs/04-arquitectura/01-arquitectura-cloud-azure.md) y [`terraform/`](terraform/README.md) | `terraform -chdir=terraform/environments/dev validate` |
+| 5 | Informe final con visualizaciones | [`docs/03-informes/01-informe-final.md`](docs/03-informes/01-informe-final.md) | Lectura directa |
 
 ---
 
-## Paso a paso para ejecutar
+## Ejecución rápida local
 
-**Requisitos:** Python ≥ 3.12, `uv` y una API key de Gemini ([aistudio.google.com](https://aistudio.google.com)).
+Requisitos: Python `>= 3.12`, `uv` y una API key de Gemini ([aistudio.google.com](https://aistudio.google.com)).
 
 ```bash
 # 1. Instalar dependencias
 uv sync
 
-# 2. Configurar variables de entorno (coloca tu GOOGLE_API_KEY en .env)
+# 2. Configurar variables de entorno (agregar GOOGLE_API_KEY en .env)
 cp .env.example .env
 
-# 3. Ejecutar el análisis completo y generar gráficas + forecast en output/
+# 3. Correr pipeline completo (genera output/ y assets/)
 uv run python -m src.pipeline.main
 
-# 4. Levantar el Agente de IA en http://localhost:8501
+# 4. Levantar Agente de IA en http://localhost:8501
 uv run streamlit run src/agent/app.py
 ```
 
-Para revisar el análisis exploratorio paso a paso con todas las gráficas ya ejecutadas, abre [`notebooks/01-analisis-exploratorio-eda.ipynb`](notebooks/01-analisis-exploratorio-eda.ipynb).
+> **Nota sobre búsqueda externa en el Agente:** La tool `buscar_noticias_mercado` está registrada y lista, pero en pausa intencional porque en los datos del caso las materias primas (`X, Y, Z`) y equipos (`1, 2`) están anonimizados.
 
 ---
 
-## Estructura del proyecto
+## Estructura del repositorio
 
 ```text
-├── data/                          # Datos fuente
-│   ├── X.csv                      # Materia prima X
-│   ├── Y.csv                      # Materia prima Y (BOM UTF-8, sep=';', decimal=',')
-│   ├── Z.csv                      # Materia prima Z (columnas invertidas)
-│   └── historico_equipos.csv      # Histórico de precios de equipos (2010-2023)
-│
-├── docs/                          # Documentación del proyecto
-│   ├── 01-caso/                   # Enunciado original de la prueba (PDF)
-│   ├── 02-guias/                  # Guías de uso y referencia
-│   ├── 03-informes/               # Informes de análisis y resultados
-│   │   └── 01-informe-final.md    # Informe ejecutivo completo
-│   └── 04-arquitectura/           # Diseño de arquitectura cloud
-│       └── 01-arquitectura-cloud-azure.md
-│
-├── notebooks/                     # Jupyter notebooks
-│   └── 01-analisis-exploratorio-eda.ipynb
-│
-├── src/                           # Código fuente
-│   ├── config/                    # settings.py (.env) + logger.py
-│   ├── pipeline/                  # main.py + analysis.py (EDA/OLS) + forecast.py (SARIMAX)
-│   └── agent/                     # tools.py + agent.py (LangChain) + app.py (Streamlit)
-│
-├── output/                        # Gráficas PNG/HTML, modelo_coeficientes.json, forecast.csv
-└── terraform/                     # Infraestructura como código (Azure)
+├── AGENTS.md                      # Contexto y reglas del proyecto para agentes
+├── PLAN.md                        # Hoja de ruta detallada de ejecución
+├── data/                          # Fuentes CSV (X, Y, Z, historico_equipos)
+├── notebooks/
+│   ├── 01-analisis-exploratorio-eda.ipynb
+│   ├── 02-seleccion-variables.ipynb
+│   └── 03-modelos-predictivos.ipynb
+├── assets/                        # Gráficas PNG usadas en el informe final
+├── output/                        # forecast.csv, metricas_backtest.json, modelo_coeficientes.json
+├── src/
+│   ├── config/                    # settings.py (.env) y logger.py
+│   ├── pipeline/                  # analysis.py, forecast.py y main.py
+│   └── agent/                     # tools.py, agent.py y app.py (Streamlit)
+├── docs/
+│   ├── 01-caso/                   # Enunciado original
+│   ├── 03-informes/               # 01-informe-final.md (7 secciones + gráficas)
+│   └── 04-arquitectura/           # 01-arquitectura-cloud-azure.md + estimación mensual
+└── terraform/                     # IaC modular Azure (dev, stg, prod)
 ```
-
----
-
-## Documentación completa
-
-| Documento | Descripción |
-|---|---|
-| [`docs/01-caso/`](docs/01-caso/) | PDF con el enunciado original de la consultoría |
-| [`docs/03-informes/01-informe-final.md`](docs/03-informes/01-informe-final.md) | Explicación del caso, supuestos, resultados OLS, proyecciones y mejoras futuras |
-| [`docs/04-arquitectura/01-arquitectura-cloud-azure.md`](docs/04-arquitectura/01-arquitectura-cloud-azure.md) | Arquitectura Azure propuesta + comparación ML convencional vs. Agente de IA |
