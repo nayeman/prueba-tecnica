@@ -20,7 +20,7 @@ Solución end-to-end para explicar qué materias primas (`X`, `Y`, `Z`) determin
 | 1 | Notebooks paso a paso (EDA, Selección, Modelos) | [`notebooks/`](notebooks/) | Abrir `01`, `02` y `03` en Jupyter / VS Code |
 | 2 | Pipeline reproducible (`assets/` + `output/`) | [`src/pipeline/`](src/pipeline/) | `uv run python -m src.pipeline.main` |
 | 3 | Agente de IA (LangChain + Streamlit) | [`src/agent/`](src/agent/) | `uv run streamlit run src/agent/app.py` |
-| 4 | Arquitectura Azure + Costos + IaC | [`docs/04-arquitectura/01-arquitectura-cloud-azure.md`](docs/04-arquitectura/01-arquitectura-cloud-azure.md) y [`terraform/`](terraform/README.md) | `terraform -chdir=terraform/environments/dev validate` |
+| 4 | Arquitectura Azure, costos e IA vs. Agente + Guía despliegue | [`docs/04-arquitectura/01-arquitectura-cloud-azure.md`](docs/04-arquitectura/01-arquitectura-cloud-azure.md), [`docs/02-guias/01-despliegue-azure-terraform.md`](docs/02-guias/01-despliegue-azure-terraform.md) y [`terraform/`](terraform/README.md) | `terraform -chdir=terraform/environments/dev validate` |
 | 5 | Informe final con visualizaciones | [`docs/03-informes/01-informe-final.md`](docs/03-informes/01-informe-final.md) | Lectura directa |
 
 ---

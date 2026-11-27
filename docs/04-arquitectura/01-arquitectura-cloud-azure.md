@@ -52,7 +52,7 @@ En esta solución conviven dos enfoques distintos que se complementan:
 
 ## 4. Estimación mensual de costos en Azure (USD)
 
-Estimación referencial usando la [Calculadora de precios de Azure](https://azure.microsoft.com/es-es/pricing/calculator/) (región `eastus2`):
+Estimación referencial usando la [Calculadora de precios de Azure](https://azure.microsoft.com/es-es/pricing/calculator/) (región `brazilsouth`):
 
 | Servicio | Config. Dev / Demo | Costo Dev / mes | Config. Producción | Costo Prod / mes |
 |---|---|---:|---|---:|

@@ -52,7 +52,7 @@ Se evaluaron tres alternativas sobre el último año histórico reservado como p
 A simple vista en el EDA parecía que `Equipo 1` dependía solo de `Y` (`0.997`), `Equipo 2` solo de `Z` (`0.983`) y que `X` era ruido (`~0.52`). Las pruebas formales revelaron la estructura completa:
 
 1. **Estabilidad en el tiempo:** En ventanas móviles anuales (`252` días hábiles), `MP Y` con `Equipo 1` y `MP Z` con `Equipo 2` sostienen correlaciones positivas durante los 13 años completos.
-2. **Colinealidad (`VIF < 5`) y Cointegración:** Las tres materias primas tienen `VIF` moderado (`X = 1.34`, `Y = 3.61`, `Z = 3.54`) y existe cointegración de Engle-Granger (`p < 0.02`), descartando correlaciones espurias.
+2. **Sin variables repetidas (`VIF < 5`) ni relaciones casuales (Cointegración):** Las tres materias primas tienen `VIF` bajo (`X = 1.34`, `Y = 3.61`, `Z = 3.54`), confirmando que no se pisan entre sí. Además, la cointegración de Engle-Granger (`p < 0.02`) prueba que los precios están ligados a largo plazo y no es una simple coincidencia por inflación.
 3. **Regresión múltiple (`OLS`):** Al evaluar los tres insumos juntos rescatamos a **`Price_X`** como predictor real de ambos equipos:
 
 | Equipo | Beta `Price_X` | Beta `Price_Y` | Beta `Price_Z` | Constante | `R²_adj` | Variable descartada |
@@ -83,6 +83,11 @@ Entrenando con `152` meses (`2010-01` a `2022-08`) y evaluando en los últimos `
 
 ## 5. Proyección de costos y horizonte de predicción
 
+**¿Por qué elegimos un horizonte de 6 meses?**
+- **Utilidad para la obra:** `1–2` meses es demasiado corto para negociar contratos o planear fases de ejecución; `6` meses cubre un semestre operativo completo.
+- **Límite matemático de incertidumbre:** Como las materias primas son series volátiles sin nivel fijo, el abanico de riesgo (`IP 95%`) crece con la raíz del tiempo (pasa de `±11%` en el Mes 1 a `±28%` en el Mes 6 para Equipo 1). A `12` o `24` meses la banda superaría `±40%–60%`, perdiendo valor práctico para presupuestar.
+- **Respaldo empírico:** Tenemos `164` meses de historia y probamos el modelo en `12` meses completos fuera de muestra; proyectar `6` meses es conservador y confiable.
+
 Proyectando primero `X, Y, Z` para los próximos **6 meses** (`2023-09` a `2024-02`) y propagando la incertidumbre total (`output/forecast.csv`):
 
 | Mes | Equipo 1 Esperado | Equipo 1 IC 80% | Equipo 1 IP 95% | Equipo 2 Esperado | Equipo 2 IC 80% | Equipo 2 IP 95% |
@@ -112,4 +117,5 @@ Proyectando primero `X, Y, Z` para los próximos **6 meses** (`2023-09` a `2024-
 
 - **La importancia del análisis multivariado:** Quedarse solo con correlaciones simples habría llevado a descartar a `MP X`, perdiendo un componente real que explica el `20%` del Equipo 1 y un tercio del Equipo 2.
 - **Estrategia diferenciada de compras:** Para controlar el **Equipo 1**, el foco principal debe estar en cubrir el riesgo de **MP Y** (`~80%`); para el **Equipo 2**, conviene diversificar cobertura por igual en los tres insumos (`X, Y, Z`).
-- **Agente e infraestructura listos:** El repositorio separa de forma limpia exploración ([`notebooks/`](../../notebooks/)), pipeline reproducible ([`src/pipeline/`](../../src/pipeline/)), asistente conversacional ([`src/agent/`](../../src/agent/)) e infraestructura Azure en [`terraform/`](../../terraform/README.md) (ver detalle en [`01-arquitectura-cloud-azure.md`](../04-arquitectura/01-arquitectura-cloud-azure.md)).
+- **Transparencia en el Agente de IA:** Como las materias primas (`X, Y, Z`) y equipos (`Equipo 1, 2`) están anonimizados, la herramienta de búsqueda de noticias externas se dejó en pausa intencional para evitar inventar correspondencias con insumos reales; se activa de inmediato en cuanto negocio confirme los nombres.
+- **Agente e infraestructura listos:** El repositorio separa de forma limpia exploración ([`notebooks/`](../../notebooks/)), pipeline reproducible ([`src/pipeline/`](../../src/pipeline/)), asistente conversacional ([`src/agent/`](../../src/agent/)) e infraestructura Azure en [`terraform/`](../../terraform/README.md) (ver detalle de arquitectura, costos y diferencia entre IA convencional vs. Agente de IA en [`01-arquitectura-cloud-azure.md`](../04-arquitectura/01-arquitectura-cloud-azure.md)).
