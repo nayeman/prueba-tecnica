@@ -36,10 +36,10 @@ Microsoft Entra ID.
 module "foundry" {
   source = "../../modules/base/azure-openai"
 
-  name                  = "newspilot-aoai-${local.suffix}"
+  name                  = "oai-cost-intelligence-${local.suffix}"
   resource_group_name   = module.resource_group.name
   location              = module.resource_group.location
-  custom_subdomain_name = "newspilot-aoai-${local.suffix}"
+  custom_subdomain_name = "oai-cost-intelligence-${local.suffix}"
   model_name            = "gpt-4.1-mini"
   model_version         = "2025-04-14"
   tags                  = merge(local.base_tags, local.security_tags)

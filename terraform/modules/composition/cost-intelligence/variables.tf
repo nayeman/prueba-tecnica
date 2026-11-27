@@ -29,7 +29,7 @@ variable "cost_center" {
 variable "location" {
   description = "Región Azure de despliegue"
   type        = string
-  default     = "eastus2"
+  default     = "brazilsouth"
 }
 
 variable "resource_group_name" {

@@ -24,7 +24,7 @@ Crea un Azure Resource Group con etiquetas.
 module "resource_group" {
   source = "../../modules/base/resource-group"
 
-  name     = "rg-newspilot"
+  name     = "rg-cost-intelligence-dev"
   location = "brazilsouth"
   tags     = local.base_tags
 }

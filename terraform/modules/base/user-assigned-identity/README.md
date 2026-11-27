@@ -25,7 +25,7 @@ Crea una identidad administrada user-assigned para permisos RBAC.
 module "identity" {
   source = "../../modules/base/user-assigned-identity"
 
-  name                = "id-ca-newspilot"
+  name                = "id-ca-cost-agent-dev"
   resource_group_name = module.resource_group.name
   location            = module.resource_group.location
   tags                = local.base_tags

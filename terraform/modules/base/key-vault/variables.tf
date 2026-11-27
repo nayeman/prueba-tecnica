@@ -18,6 +18,12 @@ variable "tenant_id" {
   type        = string
 }
 
+variable "purge_protection_enabled" {
+  description = "Habilita protección contra purga en Key Vault (false en dev para permitir limpieza total)"
+  type        = bool
+  default     = false
+}
+
 variable "tags" {
   description = "Etiquetas aplicadas al recurso"
   type        = map(string)

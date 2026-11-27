@@ -10,7 +10,7 @@ Orquesta los módulos base de Azure para **Construction Cost Intelligence** (alm
 | `project_name` | `string` | — | Nombre del proyecto (`cost-intelligence`) |
 | `owner_email` | `string` | — | Responsable técnico/negocio |
 | `cost_center` | `string` | — | Centro de costos `CC-XXXXXX` |
-| `location` | `string` | `"eastus2"` | Región Azure |
+| `location` | `string` | `"brazilsouth"` | Región Azure |
 | `resource_group_name` | `string` | — | Resource Group |
 | `container_app_name` | `string` | — | Prefijo de Container App |
 | `acr_name_prefix` | `string` | — | Prefijo de ACR |

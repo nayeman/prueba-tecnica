@@ -64,10 +64,11 @@ module "identity" {
 module "key_vault" {
   source = "../../base/key-vault"
 
-  name                = "kvcost${var.environment}${local.kv_suffix}"
-  tenant_id           = data.azurerm_client_config.current.tenant_id
-  resource_group_name = module.resource_group.name
-  location            = module.resource_group.location
+  name                     = "kvcost${var.environment}${local.kv_suffix}"
+  tenant_id                = data.azurerm_client_config.current.tenant_id
+  resource_group_name      = module.resource_group.name
+  location                 = module.resource_group.location
+  purge_protection_enabled = var.environment == "prod"
   tags = merge(local.base_tags, local.security_tags, {
     Description = "Bóveda de secretos — ${var.project_name} ${var.environment}"
   })

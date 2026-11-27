@@ -27,7 +27,7 @@ Crea un Azure Container Registry con SKU configurable.
 module "acr" {
   source = "../../modules/base/container-registry"
 
-  name                = "newspilotacr${local.suffix}"
+  name                = "acrcostintdev${local.suffix}"
   resource_group_name = module.resource_group.name
   location            = module.resource_group.location
   tags                = local.base_tags
