@@ -138,14 +138,15 @@ module "container_app" {
   min_replicas               = var.min_replicas
   max_replicas               = var.max_replicas
   ingress_port               = 8501
-  health_path                = "/_stcore/health"
+  health_path                = "/health"
 
   plain_envs = {
-    APP_ENVIRONMENT       = var.environment
-    AZURE_CLIENT_ID       = module.identity.client_id
-    AZURE_OPENAI_ENDPOINT = module.azure_openai.endpoint
-    AZURE_STORAGE_ACCOUNT = module.storage.name
-    LLM_MODEL_ID          = "azure_openai:${var.openai_model_name}"
+    APP_ENVIRONMENT          = var.environment
+    AZURE_CLIENT_ID          = module.identity.client_id
+    AZURE_OPENAI_ENDPOINT    = module.azure_openai.endpoint
+    AZURE_OPENAI_API_VERSION = var.azure_openai_api_version
+    AZURE_STORAGE_ACCOUNT    = module.storage.name
+    LLM_MODEL_ID             = "azure_openai:${var.openai_model_name}"
   }
 
   tags = local.base_tags

@@ -38,7 +38,7 @@ variable "resource_group_name" {
 }
 
 variable "container_app_name" {
-  description = "Nombre de la Container App del Agente Streamlit"
+  description = "Nombre de la Container App del Agente de IA"
   type        = string
 }
 
@@ -56,6 +56,12 @@ variable "image_tag" {
   description = "Tag de imagen Docker en ACR (vacío omite crear Container App)"
   type        = string
   default     = ""
+}
+
+variable "azure_openai_api_version" {
+  description = "Versión de la API de Azure OpenAI usada por el agente"
+  type        = string
+  default     = "2025-04-01-preview"
 }
 
 variable "openai_model_name" {

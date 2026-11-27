@@ -61,15 +61,23 @@ resource "azurerm_container_app" "this" {
       }
 
       liveness_probe {
-        transport = "HTTP"
-        port      = var.ingress_port
-        path      = var.health_path
+        transport               = "HTTP"
+        port                    = var.ingress_port
+        path                    = var.health_path
+        initial_delay           = 10
+        interval_seconds        = 10
+        timeout                 = 5
+        failure_count_threshold = 3
       }
 
       readiness_probe {
-        transport = "HTTP"
-        port      = var.ingress_port
-        path      = var.health_path
+        transport               = "HTTP"
+        port                    = var.ingress_port
+        path                    = var.health_path
+        interval_seconds        = 10
+        timeout                 = 5
+        failure_count_threshold = 3
+        success_count_threshold = 1
       }
     }
   }

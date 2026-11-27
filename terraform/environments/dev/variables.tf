@@ -49,6 +49,12 @@ variable "image_tag" {
   default     = ""
 }
 
+variable "azure_openai_api_version" {
+  description = "Versión de la API de Azure OpenAI"
+  type        = string
+  default     = "2025-04-01-preview"
+}
+
 variable "openai_model_name" {
   description = "Modelo Azure OpenAI"
   type        = string

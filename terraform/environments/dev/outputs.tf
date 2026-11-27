@@ -24,7 +24,7 @@ output "azure_openai_endpoint" {
 }
 
 output "container_app_fqdn" {
-  description = "FQDN público del Agente Streamlit"
+  description = "FQDN público del Agente de IA"
   value       = module.cost_intelligence.container_app_fqdn
 }
 

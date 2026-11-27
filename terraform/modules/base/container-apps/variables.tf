@@ -91,7 +91,7 @@ variable "ingress_port" {
 variable "health_path" {
   description = "Ruta HTTP para liveness y readiness probes"
   type        = string
-  default     = "/_stcore/health"
+  default     = "/health"
 }
 
 variable "tags" {

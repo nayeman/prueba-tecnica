@@ -10,6 +10,7 @@ container_app_name     = "ca-cost-agent"
 acr_name_prefix        = "acrcostint"
 storage_account_prefix = "stcostint"
 image_tag              = ""
+azure_openai_api_version = "2025-04-01-preview"
 openai_model_name      = "gpt-4.1-mini"
 openai_model_version   = "2025-04-14"
 openai_capacity        = 10

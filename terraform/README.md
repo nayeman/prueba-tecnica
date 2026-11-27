@@ -10,12 +10,12 @@ terraform/
 │   ├── base/                       # Módulos genéricos por servicio Azure
 │   │   ├── resource-group/
 │   │   ├── storage-account/        # ADLS Gen2 (contenedores raw, curated, output)
-│   │   ├── container-registry/     # ACR para imagen Docker de pipeline + Streamlit
+│   │   ├── container-registry/     # ACR para la imagen Docker del Agente
 │   │   ├── user-assigned-identity/ # Identidad administrada (sin claves en código)
 │   │   ├── key-vault/              # Bóveda de secretos (RBAC habilitado)
 │   │   ├── azure-openai/           # Deployment LLM (gpt-4.1-mini)
 │   │   ├── monitoring/             # Log Analytics + alertas de Container Apps
-│   │   └── container-apps/         # Agente Streamlit (puerto 8501, scale-to-zero en dev)
+│   │   └── container-apps/         # Agente de IA (puerto 8501, scale-to-zero en dev)
 │   └── composition/
 │       └── cost-intelligence/      # Orquestación, tags.tf y permisos RBAC
 └── environments/
