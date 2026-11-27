@@ -1,0 +1,50 @@
+[
+  {
+    "equipo": "Equipo1",
+    "modelo": "Regresión Lineal",
+    "mape_train_pct": 0.3,
+    "mape_test_pct": 0.32,
+    "mae_test": 1.54,
+    "rmse_test": 1.73
+  },
+  {
+    "equipo": "Equipo1",
+    "modelo": "Random Forest",
+    "mape_train_pct": 0.35,
+    "mape_test_pct": 0.56,
+    "mae_test": 2.62,
+    "rmse_test": 3.18
+  },
+  {
+    "equipo": "Equipo1",
+    "modelo": "SARIMAX",
+    "mape_train_pct": 0.3,
+    "mape_test_pct": 0.33,
+    "mae_test": 1.56,
+    "rmse_test": 1.76
+  },
+  {
+    "equipo": "Equipo2",
+    "modelo": "Regresión Lineal",
+    "mape_train_pct": 0.25,
+    "mape_test_pct": 0.14,
+    "mae_test": 1.38,
+    "rmse_test": 1.69
+  },
+  {
+    "equipo": "Equipo2",
+    "modelo": "Random Forest",
+    "mape_train_pct": 0.44,
+    "mape_test_pct": 1.28,
+    "mae_test": 12.55,
+    "rmse_test": 15.99
+  },
+  {
+    "equipo": "Equipo2",
+    "modelo": "SARIMAX",
+    "mape_train_pct": 0.26,
+    "mape_test_pct": 0.14,
+    "mae_test": 1.41,
+    "rmse_test": 1.69
+  }
+]

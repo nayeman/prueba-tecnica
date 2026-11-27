@@ -1,111 +1,170 @@
 """
-src/pipeline/forecast.py — Entregable 2: Proyección de Costos con Intervalos de Confianza
-==========================================================================================
-Proyecta las materias primas 6 meses con ARIMA(1,1,1), aplica las ecuaciones
-calibradas por src.pipeline.analysis y propaga bandas de confianza del 80% y 95%.
+src/pipeline/forecast.py — Backtesting y Proyección Mensual a 6 Meses
+======================================================================
+Alineado a notebooks/03-modelos-predictivos.ipynb:
+  1. Agrega los precios diarios a promedios mensuales.
+  2. Evalúa Regresión Lineal, Random Forest y SARIMAX en backtesting de 12 meses.
+  3. Proyecta X, Y, Z 6 meses con Suavizamiento Exponencial amortiguado (sin fuga de datos).
+  4. Reentrena Regresión Lineal completa y propaga incertidumbre al 80% y 95%.
 
-Ejecutar:
+Uso:
     uv run python -m src.pipeline.forecast
 """
 
 import json
-import warnings
 
 import matplotlib.pyplot as plt
+import numpy as np
 import pandas as pd
+from sklearn.ensemble import RandomForestRegressor
+from sklearn.linear_model import LinearRegression
+from sklearn.metrics import mean_absolute_error, mean_absolute_percentage_error, root_mean_squared_error
+from statsmodels.tsa.holtwinters import ExponentialSmoothing
 from statsmodels.tsa.statespace.sarimax import SARIMAX
 
-from src.config import FORECAST_PATH, MODELO_PATH, OUTPUT_DIR, get_logger
-from src.pipeline.analysis import cargar_historico
+from src.config import ASSETS_DIR, BACKTEST_PATH, FORECAST_PATH, get_logger
+from src.pipeline.analysis import RAW_MATERIAL_COLS, SELECTED_VARIABLES, load_historical_prices
 
 logger = get_logger(__name__)
-warnings.filterwarnings("ignore")
 
-MESES = 6
-STEPS = MESES * 21  # ~21 días hábiles por mes
-
-
-def forecast_serie(serie: pd.Series, steps: int = STEPS) -> pd.DataFrame:
-    """Ajusta SARIMAX(1,1,1) y retorna mean e intervalos al 80% y 95%."""
-    fit = SARIMAX(serie, order=(1, 1, 1), enforce_stationarity=False).fit(disp=False)
-    p80 = fit.get_forecast(steps).summary_frame(alpha=0.20)
-    p95 = fit.get_forecast(steps).summary_frame(alpha=0.05)
-    return pd.DataFrame({
-        "mean": p95["mean"],
-        "lower_80": p80["mean_ci_lower"],
-        "upper_80": p80["mean_ci_upper"],
-        "lower_95": p95["mean_ci_lower"],
-        "upper_95": p95["mean_ci_upper"],
-    })
+TEST_MONTHS = 12
+FORECAST_MONTHS = 6
+Z_80 = 1.2816
+Z_95 = 1.96
 
 
-def proyectar_equipos(
-    fc_mp: dict[str, pd.DataFrame],
-    coefs: dict,
-) -> dict[str, pd.DataFrame]:
-    """Propaga pronósticos e intervalos de materias primas a cada equipo."""
-    resultados: dict[str, pd.DataFrame] = {}
-    for eq, info in coefs.items():
-        c = info["coeficientes"]
-        acc = {k: c.get("const", 0.0) for k in ("mean", "lower_80", "upper_80", "lower_95", "upper_95")}
-        for var in info["variables"]:
-            beta = c[var]
-            fc = fc_mp[var]
-            acc["mean"] = acc["mean"] + beta * fc["mean"]
-            for lvl in ("80", "95"):
-                lo, hi = (f"lower_{lvl}", f"upper_{lvl}") if beta >= 0 else (f"upper_{lvl}", f"lower_{lvl}")
-                acc[f"lower_{lvl}"] = acc[f"lower_{lvl}"] + beta * fc[lo]
-                acc[f"upper_{lvl}"] = acc[f"upper_{lvl}"] + beta * fc[hi]
-        resultados[eq] = pd.DataFrame({k: v.values for k, v in acc.items()})
-    return resultados
+def run_backtesting(monthly_prices: pd.DataFrame) -> list[dict]:
+    """Compara Regresión Lineal, Random Forest y SARIMAX sobre los últimos 12 meses."""
+    train_prices = monthly_prices.iloc[:-TEST_MONTHS]
+    test_prices = monthly_prices.iloc[-TEST_MONTHS:]
 
+    metric_rows: list[dict] = []
+    fig, axes = plt.subplots(1, 2, figsize=(13, 4))
 
-def graficar_forecast(df_hist: pd.DataFrame, fechas: pd.DatetimeIndex, fc: pd.DataFrame, equipo: str) -> None:
-    """Guarda gráfica con histórico reciente, proyección y bandas IC 80%/95%."""
-    color = "#E53935" if equipo == "Equipo1" else "#7B1FA2"
-    hist = df_hist[df_hist["Date"] >= "2021-01-01"]
+    for axis, (equipment_col, feature_cols) in zip(axes, SELECTED_VARIABLES.items()):
+        x_train, y_train = train_prices[feature_cols], train_prices[equipment_col]
+        x_test, y_test = test_prices[feature_cols], test_prices[equipment_col]
 
-    fig, ax = plt.subplots(figsize=(13, 5))
-    ax.plot(hist["Date"], hist[f"Price_{equipo}"], color=color, linewidth=1.5, label="Histórico")
-    ax.fill_between(fechas, fc["lower_95"], fc["upper_95"], alpha=0.15, color=color, label="IC 95%")
-    ax.fill_between(fechas, fc["lower_80"], fc["upper_80"], alpha=0.30, color=color, label="IC 80%")
-    ax.plot(fechas, fc["mean"], color=color, linewidth=2, linestyle="--", label="Pronóstico")
-    ax.axvline(df_hist["Date"].max(), color="gray", linestyle=":", linewidth=1)
-    ax.set_title(f"Proyección de Costos — {equipo} ({MESES} meses)")
-    ax.set_xlabel("Fecha")
-    ax.set_ylabel("Precio estimado")
-    ax.legend()
+        lr_model = LinearRegression().fit(x_train, y_train)
+        rf_model = RandomForestRegressor(n_estimators=200, random_state=42).fit(x_train, y_train)
+        sarimax_fit = SARIMAX(
+            y_train,
+            exog=x_train,
+            order=(1, 1, 1),
+            enforce_stationarity=False,
+            enforce_invertibility=False,
+        ).fit(disp=False, maxiter=200)
+
+        models_preds = {
+            "Regresión Lineal": (lr_model.predict(x_train), lr_model.predict(x_test)),
+            "Random Forest": (rf_model.predict(x_train), rf_model.predict(x_test)),
+            "SARIMAX": (
+                sarimax_fit.fittedvalues.to_numpy(),
+                sarimax_fit.forecast(steps=len(x_test), exog=x_test).to_numpy(),
+            ),
+        }
+
+        axis.plot(y_test.index, y_test, label="Real", color="black", linewidth=2)
+        for model_name, (y_train_pred, y_test_pred) in models_preds.items():
+            metric_rows.append({
+                "equipo": equipment_col.replace("Price_", ""),
+                "modelo": model_name,
+                "mape_train_pct": round(float(mean_absolute_percentage_error(y_train, y_train_pred) * 100), 2),
+                "mape_test_pct": round(float(mean_absolute_percentage_error(y_test, y_test_pred) * 100), 2),
+                "mae_test": round(float(mean_absolute_error(y_test, y_test_pred)), 2),
+                "rmse_test": round(float(root_mean_squared_error(y_test, y_test_pred)), 2),
+            })
+            axis.plot(y_test.index, y_test_pred, label=model_name, linestyle="--")
+
+        axis.set_title(f"Backtesting 12m — {equipment_col.replace('Price_', '')}")
+        axis.tick_params(axis="x", rotation=45)
+        axis.legend()
+
     plt.tight_layout()
-    fig.savefig(str(OUTPUT_DIR / f"forecast_{equipo.lower()}.png"), dpi=150)
+    fig.savefig(ASSETS_DIR / "backtesting_12m.png", dpi=150)
     plt.close(fig)
+
+    with open(BACKTEST_PATH, "w", encoding="utf-8") as file:
+        json.dump(metric_rows, file, indent=2, ensure_ascii=False)
+    logger.info("Métricas de backtesting guardadas en %s", BACKTEST_PATH)
+    return metric_rows
+
+
+def forecast_materials(monthly_prices: pd.DataFrame) -> tuple[pd.DataFrame, dict[str, np.ndarray]]:
+    """Proyecta X, Y y Z a 6 meses con Suavizamiento Exponencial amortiguado."""
+    future_index = pd.date_range(
+        monthly_prices.index[-1] + pd.offsets.MonthEnd(1),
+        periods=FORECAST_MONTHS,
+        freq="ME",
+    )
+    mp_forecasts = pd.DataFrame(index=future_index)
+    mp_horizon_std: dict[str, np.ndarray] = {}
+
+    for material_col in RAW_MATERIAL_COLS:
+        ets_fit = ExponentialSmoothing(monthly_prices[material_col], trend="add", damped_trend=True).fit()
+        mp_forecasts[material_col] = ets_fit.forecast(FORECAST_MONTHS).to_numpy()
+        resid_std = float(np.std(monthly_prices[material_col] - ets_fit.fittedvalues))
+        mp_horizon_std[material_col] = resid_std * np.sqrt(np.arange(1, FORECAST_MONTHS + 1))
+
+    return mp_forecasts, mp_horizon_std
+
+
+def project_equipment_costs(
+    monthly_prices: pd.DataFrame,
+    mp_forecasts: pd.DataFrame,
+    mp_horizon_std: dict[str, np.ndarray],
+) -> pd.DataFrame:
+    """Reentrena Regresión Lineal completa, propaga incertidumbre (80%/95%) y guarda CSV + gráfica."""
+    output_df = pd.DataFrame({"Date": mp_forecasts.index.strftime("%Y-%m-%d")})
+    fig, axes = plt.subplots(1, 2, figsize=(13, 4.2))
+
+    for axis, (equipment_col, feature_cols) in zip(axes, SELECTED_VARIABLES.items()):
+        eq_name = equipment_col.replace("Price_", "")
+        full_model = LinearRegression().fit(monthly_prices[feature_cols], monthly_prices[equipment_col])
+        point_forecast = full_model.predict(mp_forecasts[feature_cols])
+
+        model_std = float(np.std(monthly_prices[equipment_col] - full_model.predict(monthly_prices[feature_cols])))
+        propagated_var = sum((coef * mp_horizon_std[col]) ** 2 for coef, col in zip(full_model.coef_, feature_cols))
+        total_std = np.sqrt(model_std**2 + propagated_var)
+
+        output_df[f"{eq_name}_mean"] = point_forecast
+        output_df[f"{eq_name}_lower_80"] = point_forecast - Z_80 * total_std
+        output_df[f"{eq_name}_upper_80"] = point_forecast + Z_80 * total_std
+        output_df[f"{eq_name}_lower_95"] = point_forecast - Z_95 * total_std
+        output_df[f"{eq_name}_upper_95"] = point_forecast + Z_95 * total_std
+
+        recent_history = monthly_prices[equipment_col].iloc[-24:]
+        axis.plot(recent_history.index, recent_history.values, label="Histórico (24m)", color="steelblue")
+        axis.plot(mp_forecasts.index, point_forecast, label="Pronóstico (6m)", color="crimson", marker="o", markersize=4)
+        axis.fill_between(
+            mp_forecasts.index,
+            output_df[f"{eq_name}_lower_95"],
+            output_df[f"{eq_name}_upper_95"],
+            color="crimson",
+            alpha=0.18,
+            label="IP 95%",
+        )
+        axis.set_title(f"Proyección 6m — {eq_name}")
+        axis.tick_params(axis="x", rotation=45)
+        axis.legend()
+
+    plt.tight_layout()
+    fig.savefig(ASSETS_DIR / "proyeccion_6m.png", dpi=150)
+    plt.close(fig)
+
+    output_df.round(2).to_csv(FORECAST_PATH, index=False)
+    logger.info("Pronóstico guardado en %s y gráfica en %s", FORECAST_PATH, ASSETS_DIR / "proyeccion_6m.png")
+    return output_df
 
 
 def main() -> None:
-    """Ejecuta la proyección de 6 meses y guarda CSV + gráficas."""
-    if not MODELO_PATH.exists():
-        raise FileNotFoundError(f"Ejecuta primero: uv run python -m src.pipeline.analysis ({MODELO_PATH})")
+    """Ejecuta backtesting, pronóstico de insumos y proyección de equipos a 6 meses."""
+    daily_prices = load_historical_prices()
+    monthly_prices = daily_prices.set_index("Date").resample("ME").mean()
 
-    with open(MODELO_PATH) as f:
-        coefs = json.load(f)
-
-    df = cargar_historico()
-    fechas = pd.bdate_range(start=df["Date"].max() + pd.Timedelta(days=1), periods=STEPS)
-
-    logger.info("Proyectando materias primas X, Y, Z (%d pasos)...", STEPS)
-    fc_mp = {col: forecast_serie(df[col], STEPS) for col in ("Price_X", "Price_Y", "Price_Z")}
-    forecast_equipos = proyectar_equipos(fc_mp, coefs)
-
-    out = pd.DataFrame({"Date": fechas})
-    for eq, fc in forecast_equipos.items():
-        fc.index = fechas
-        mensual = fc.resample("ME").mean().round(2)
-        logger.info("Pronóstico mensual %s:\n%s", eq, mensual.to_string())
-        graficar_forecast(df, fechas, fc, eq)
-        for col in fc.columns:
-            out[f"{eq}_{col}"] = fc[col].values
-
-    out.round(2).to_csv(FORECAST_PATH, index=False)
-    logger.info("Forecast guardado en %s", FORECAST_PATH)
+    run_backtesting(monthly_prices)
+    mp_forecasts, mp_horizon_std = forecast_materials(monthly_prices)
+    project_equipment_costs(monthly_prices, mp_forecasts, mp_horizon_std)
 
 
 if __name__ == "__main__":

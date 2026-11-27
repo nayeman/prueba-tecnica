@@ -1,10 +1,10 @@
 """
-src/pipeline/analysis.py — Entregable 1: Carga, EDA y Regresión OLS
-=====================================================================
-Carga y valida los datos, genera visualizaciones (series, correlación, scatter),
-ajusta los modelos OLS por equipo y guarda los coeficientes en JSON.
+src/pipeline/analysis.py — Carga, EDA, Validación Estadística y OLS
+===================================================================
+Carga las fuentes históricas, valida colinealidad (VIF), cointegración y
+regresión múltiple (OLS), exporta coeficientes en output/ y gráficas en assets/.
 
-Ejecutar:
+Uso:
     uv run python -m src.pipeline.analysis
 """
 
@@ -13,138 +13,166 @@ import json
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-import plotly.graph_objects as go
 import seaborn as sns
 import statsmodels.api as sm
-from plotly.subplots import make_subplots
+from statsmodels.stats.outliers_influence import variance_inflation_factor
+from statsmodels.tsa.stattools import coint
 
-from src.config import DATOS_DIR, MODELO_PATH, OUTPUT_DIR, get_logger
+from src.config import ASSETS_DIR, DATA_DIR, MODELO_PATH, get_logger
 
 logger = get_logger(__name__)
 
-VARIABLES_SIGNIFICATIVAS: dict[str, list[str]] = {
-    "Price_Equipo1": ["Price_X", "Price_Y"],  # Price_Z descartada (p > 0.05)
+RAW_MATERIAL_COLS = ["Price_X", "Price_Y", "Price_Z"]
+EQUIPMENT_COLS = ["Price_Equipo1", "Price_Equipo2"]
+SELECTED_VARIABLES = {
+    "Price_Equipo1": ["Price_X", "Price_Y"],  # Price_Z descartada (p = 0.999)
     "Price_Equipo2": ["Price_X", "Price_Y", "Price_Z"],
 }
 
 
-def cargar_fuentes_individuales() -> dict[str, pd.DataFrame]:
-    """Carga X.csv, Y.csv y Z.csv tratando sus formatos particulares."""
-    df_x = pd.read_csv(DATOS_DIR / "X.csv")
-    df_x["Date"] = pd.to_datetime(df_x["Date"])
-    df_x = df_x.rename(columns={"Price": "Price_X"}).sort_values("Date").reset_index(drop=True)
+def load_raw_sources() -> dict[str, pd.DataFrame]:
+    """Carga X.csv, Y.csv y Z.csv normalizando sus formatos particulares."""
+    raw_x = pd.read_csv(DATA_DIR / "X.csv")
+    raw_x["Date"] = pd.to_datetime(raw_x["Date"])
+    raw_x = raw_x.rename(columns={"Price": "Price_X"}).sort_values("Date").reset_index(drop=True)
 
-    # Y.csv tiene BOM UTF-8, separador ';', decimal ',' y fecha D/M/YYYY
-    df_y = pd.read_csv(DATOS_DIR / "Y.csv", sep=";", encoding="utf-8-sig", decimal=",")
-    df_y.columns = df_y.columns.str.strip()
-    df_y["Date"] = pd.to_datetime(df_y["Date"], dayfirst=True)
-    df_y = df_y.rename(columns={"Price": "Price_Y"}).sort_values("Date").reset_index(drop=True)
+    # Y.csv usa BOM UTF-8, ';' como separador, coma decimal y fecha D/M/YYYY.
+    raw_y = pd.read_csv(DATA_DIR / "Y.csv", sep=";", encoding="utf-8-sig", decimal=",")
+    raw_y.columns = raw_y.columns.str.strip()
+    raw_y["Date"] = pd.to_datetime(raw_y["Date"], dayfirst=True)
+    raw_y = raw_y.rename(columns={"Price": "Price_Y"}).sort_values("Date").reset_index(drop=True)
 
-    # Z.csv tiene las columnas invertidas (Price, Date)
-    df_z = pd.read_csv(DATOS_DIR / "Z.csv")
-    df_z["Date"] = pd.to_datetime(df_z["Date"])
-    df_z = df_z.rename(columns={"Price": "Price_Z"})[["Date", "Price_Z"]].sort_values("Date").reset_index(drop=True)
+    # Z.csv trae columnas invertidas (Price, Date).
+    raw_z = pd.read_csv(DATA_DIR / "Z.csv")
+    raw_z["Date"] = pd.to_datetime(raw_z["Date"])
+    raw_z = raw_z.rename(columns={"Price": "Price_Z"})[["Date", "Price_Z"]].sort_values("Date").reset_index(drop=True)
 
-    return {"X": df_x, "Y": df_y, "Z": df_z}
-
-
-def cargar_historico() -> pd.DataFrame:
-    """Carga historico_equipos.csv ordenado por fecha."""
-    df = pd.read_csv(DATOS_DIR / "historico_equipos.csv")
-    df["Date"] = pd.to_datetime(df["Date"])
-    df = df.sort_values("Date").reset_index(drop=True)
-    logger.info("Histórico cargado: %d filas (%s -> %s)", len(df), df["Date"].min().date(), df["Date"].max().date())
-    return df
+    return {"X": raw_x, "Y": raw_y, "Z": raw_z}
 
 
-def generar_graficas_eda(df: pd.DataFrame) -> None:
-    """Genera series de tiempo (HTML), matriz de correlación (PNG) y scatter plots (PNG)."""
-    fig = make_subplots(
-        rows=2, cols=1, shared_xaxes=True,
-        subplot_titles=("Materias Primas (X, Y, Z)", "Equipos (Equipo 1 y Equipo 2)"),
-        vertical_spacing=0.1,
+def load_historical_prices() -> pd.DataFrame:
+    """Carga historico_equipos.csv ordenado cronológicamente."""
+    daily_prices = pd.read_csv(DATA_DIR / "historico_equipos.csv", parse_dates=["Date"])
+    daily_prices = daily_prices.sort_values("Date").reset_index(drop=True)
+    logger.info(
+        "Histórico cargado: %d filas (%s -> %s)",
+        len(daily_prices),
+        daily_prices["Date"].min().date(),
+        daily_prices["Date"].max().date(),
     )
-    for col, color in [("Price_X", "#1f77b4"), ("Price_Y", "#ff7f0e"), ("Price_Z", "#2ca02c")]:
-        fig.add_trace(go.Scatter(x=df["Date"], y=df[col], name=col.replace("Price_", "MP "), line=dict(color=color, width=1)), row=1, col=1)
-    for col, color in [("Price_Equipo1", "#d62728"), ("Price_Equipo2", "#9467bd")]:
-        fig.add_trace(go.Scatter(x=df["Date"], y=df[col], name=col.replace("Price_", ""), line=dict(color=color, dash="dash")), row=2, col=1)
-    fig.update_layout(title="Series de Precios Históricos (2010-2023)", height=600, hovermode="x unified")
-    fig.write_html(str(OUTPUT_DIR / "series_tiempo.html"))
+    return daily_prices
 
-    cols = ["Price_X", "Price_Y", "Price_Z", "Price_Equipo1", "Price_Equipo2"]
-    corr = df[cols].corr()
-    fig_corr, ax = plt.subplots(figsize=(8, 6))
-    sns.heatmap(corr, annot=True, fmt=".3f", cmap="coolwarm", center=0, square=True, linewidths=0.5, ax=ax)
-    ax.set_title("Matriz de Correlación de Pearson", fontsize=13, pad=10)
+
+def save_eda_and_selection_charts(daily_prices: pd.DataFrame, ols_models: dict) -> None:
+    """Guarda en assets/ las gráficas clave del EDA y selección de variables."""
+    sns.set_theme(style="whitegrid", palette="muted")
+
+    # 1. Series históricas agrupadas (Materias primas vs Equipos)
+    fig, axes = plt.subplots(2, 1, figsize=(12, 6), sharex=True)
+    for col, label, color in [("Price_X", "MP X", "#1f77b4"), ("Price_Y", "MP Y", "#ff7f0e"), ("Price_Z", "MP Z", "#2ca02c")]:
+        axes[0].plot(daily_prices["Date"], daily_prices[col], label=label, color=color, linewidth=1.0)
+    axes[0].set_title("Materias primas (X, Y, Z)")
+    axes[0].legend(loc="upper left")
+
+    for col, label, color in [("Price_Equipo1", "Equipo 1", "#d62728"), ("Price_Equipo2", "Equipo 2", "#9467bd")]:
+        axes[1].plot(daily_prices["Date"], daily_prices[col], label=label, color=color, linewidth=1.0)
+    axes[1].set_title("Equipos (Equipo 1 y Equipo 2)")
+    axes[1].legend(loc="upper left")
+
+    fig.suptitle("Evolución histórica de precios (2010-2023)")
     plt.tight_layout()
-    fig_corr.savefig(str(OUTPUT_DIR / "correlaciones.png"), dpi=150)
-    plt.close(fig_corr)
+    fig.savefig(ASSETS_DIR / "series_tiempo.png", dpi=150)
+    plt.close(fig)
 
-    fig_sc, axes = plt.subplots(2, 3, figsize=(15, 9))
-    for i, equipo in enumerate(["Price_Equipo1", "Price_Equipo2"]):
-        for j, mp in enumerate(["Price_X", "Price_Y", "Price_Z"]):
-            ax = axes[i][j]
-            r = corr.loc[mp, equipo]
-            ax.scatter(df[mp], df[equipo], alpha=0.2, s=4, color="#4C72B0")
-            ax.set_xlabel(mp.replace("Price_", "MP "))
-            ax.set_ylabel(equipo.replace("Price_", ""))
-            ax.set_title(f"r = {r:.3f}")
-    fig_sc.suptitle("Dispersión: Materias Primas vs Equipos", fontsize=14)
+    # 2. Mapa de calor de correlación (escala 0 a 1)
+    corr_matrix = daily_prices[RAW_MATERIAL_COLS + EQUIPMENT_COLS].corr()
+    fig, axis = plt.subplots(figsize=(6.8, 5.0))
+    mask = np.triu(np.ones_like(corr_matrix, dtype=bool))
+    sns.heatmap(corr_matrix, mask=mask, annot=True, fmt=".3f", cmap="coolwarm", vmin=0, vmax=1, center=0, ax=axis)
+    axis.set_title("Correlación de Pearson (niveles)")
     plt.tight_layout()
-    fig_sc.savefig(str(OUTPUT_DIR / "scatter_relaciones.png"), dpi=150)
-    plt.close(fig_sc)
-    logger.info("Gráficas EDA guardadas en %s", OUTPUT_DIR)
+    fig.savefig(ASSETS_DIR / "correlaciones.png", dpi=150)
+    plt.close(fig)
+
+    # 3. Correlación móvil anual (252 días hábiles)
+    fig, axes = plt.subplots(1, 2, figsize=(13, 4), sharey=True)
+    for axis, equipment_col in zip(axes, EQUIPMENT_COLS):
+        for material_col in RAW_MATERIAL_COLS:
+            rolling_corr = daily_prices[material_col].rolling(252).corr(daily_prices[equipment_col])
+            axis.plot(daily_prices["Date"], rolling_corr, label=material_col.replace("Price_", "MP "))
+        axis.axhline(0, color="gray", linestyle="--", linewidth=0.8)
+        axis.set_title(f"Correlación móvil 252d — {equipment_col.replace('Price_', '')}")
+        axis.legend()
+    plt.tight_layout()
+    fig.savefig(ASSETS_DIR / "estabilidad_252d.png", dpi=150)
+    plt.close(fig)
+
+    # 4. Pesos OLS completos (X, Y, Z) por equipo
+    fig, axes = plt.subplots(1, 2, figsize=(11, 3.6))
+    for axis, equipment_col in zip(axes, EQUIPMENT_COLS):
+        model = ols_models[equipment_col]
+        model.params[RAW_MATERIAL_COLS].plot(kind="bar", ax=axis, color=["#1f77b4", "#ff7f0e", "#2ca02c"])
+        axis.set_title(f"Pesos OLS — {equipment_col.replace('Price_', '')} (R²_adj={model.rsquared_adj:.4f})")
+        axis.set_ylabel("Coeficiente")
+        axis.tick_params(axis="x", rotation=0)
+    plt.tight_layout()
+    fig.savefig(ASSETS_DIR / "pesos_ols.png", dpi=150)
+    plt.close(fig)
+
+    logger.info("Gráficas EDA y selección guardadas en %s", ASSETS_DIR)
 
 
-def ajustar_y_guardar_modelos(df: pd.DataFrame) -> dict:
-    """
-    1) Corre OLS completo (X, Y, Z) para detectar ruido.
-    2) Ajusta modelos finales con variables significativas y guarda JSON + gráficas.
-    """
-    X_full = sm.add_constant(df[["Price_X", "Price_Y", "Price_Z"]])
-    for target in ["Price_Equipo1", "Price_Equipo2"]:
-        m_full = sm.OLS(df[target], X_full).fit()
-        logger.info("=== OLS completo %s | R²=%.4f ===", target, m_full.rsquared)
-        for var in m_full.params.index:
-            tag = "RELEVANTE" if m_full.pvalues[var] < 0.05 else "RUIDO"
-            logger.info("  %-15s beta=%.4f  p=%.4f  [%s]", var, m_full.params[var], m_full.pvalues[var], tag)
+def fit_and_save_statistical_summary(daily_prices: pd.DataFrame) -> tuple[dict, dict]:
+    """Ejecuta VIF, cointegración y OLS, y guarda los resultados en output/modelo_coeficientes.json."""
+    design_full = sm.add_constant(daily_prices[RAW_MATERIAL_COLS])
+    vif_by_material = {
+        col: round(float(variance_inflation_factor(design_full.values, idx + 1)), 2)
+        for idx, col in enumerate(RAW_MATERIAL_COLS)
+    }
 
-    coefs: dict = {}
-    for nombre, target in [("Equipo1", "Price_Equipo1"), ("Equipo2", "Price_Equipo2")]:
-        vars_sig = VARIABLES_SIGNIFICATIVAS[target]
-        m = sm.OLS(df[target], sm.add_constant(df[vars_sig])).fit()
-        rmse = round(float(np.sqrt(m.mse_resid)), 4)
-        coefs[nombre] = {
-            "variables": vars_sig,
-            "coeficientes": m.params.to_dict(),
-            "r2": round(float(m.rsquared), 4),
-            "rmse": rmse,
+    ols_full_models: dict = {}
+    summary_payload: dict = {"vif": vif_by_material, "equipos": {}}
+
+    for name, target in [("Equipo1", "Price_Equipo1"), ("Equipo2", "Price_Equipo2")]:
+        full_model = sm.OLS(daily_prices[target], design_full).fit()
+        ols_full_models[target] = full_model
+
+        selected_cols = SELECTED_VARIABLES[target]
+        selected_model = sm.OLS(daily_prices[target], sm.add_constant(daily_prices[selected_cols])).fit()
+        coint_pvalues = {
+            col: round(float(coint(daily_prices[target], daily_prices[col])[1]), 4)
+            for col in RAW_MATERIAL_COLS
         }
 
-        fig, ax = plt.subplots(figsize=(12, 4))
-        ax.plot(df["Date"], df[target], label="Real", color="#2196F3", linewidth=1)
-        ax.plot(df["Date"], m.fittedvalues, label="Predicho (OLS)", color="#FF5722", linewidth=1, linestyle="--")
-        ax.set_title(f"Real vs Predicho — {nombre} (R² = {m.rsquared:.4f}, RMSE = {rmse:.2f})")
-        ax.set_xlabel("Fecha")
-        ax.set_ylabel("Precio")
-        ax.legend()
-        plt.tight_layout()
-        fig.savefig(str(OUTPUT_DIR / f"real_vs_predicho_{nombre.lower()}.png"), dpi=150)
-        plt.close(fig)
+        summary_payload["equipos"][name] = {
+            "variables": selected_cols,
+            "coeficientes": {k: round(float(v), 4) for k, v in selected_model.params.items()},
+            "p_values_completo": {k: round(float(v), 4) for k, v in full_model.pvalues.items()},
+            "r2": round(float(selected_model.rsquared), 4),
+            "r2_adj": round(float(selected_model.rsquared_adj), 4),
+            "rmse_diario": round(float(np.sqrt(selected_model.mse_resid)), 4),
+            "cointegracion_p": coint_pvalues,
+        }
+        logger.info(
+            "%s -> R²_adj=%.4f | RMSE diario=%.2f | Vars=%s",
+            name,
+            selected_model.rsquared_adj,
+            np.sqrt(selected_model.mse_resid),
+            selected_cols,
+        )
 
-    with open(MODELO_PATH, "w") as f:
-        json.dump(coefs, f, indent=2)
-    logger.info("Coeficientes guardados en %s", MODELO_PATH)
-    return coefs
+    with open(MODELO_PATH, "w", encoding="utf-8") as file:
+        json.dump(summary_payload, file, indent=2, ensure_ascii=False)
+    logger.info("Resumen estadístico guardado en %s", MODELO_PATH)
+    return summary_payload, ols_full_models
 
 
 def main() -> None:
-    """Ejecuta el pipeline completo de EDA y modelado OLS."""
-    cargar_fuentes_individuales()
-    df = cargar_historico()
-    generar_graficas_eda(df)
-    ajustar_y_guardar_modelos(df)
-    logger.info("Análisis y modelos completados.")
+    """Ejecuta carga, validación estadística, OLS y exportación de gráficas."""
+    load_raw_sources()
+    daily_prices = load_historical_prices()
+    _, ols_full_models = fit_and_save_statistical_summary(daily_prices)
+    save_eda_and_selection_charts(daily_prices, ols_full_models)
 
 
 if __name__ == "__main__":

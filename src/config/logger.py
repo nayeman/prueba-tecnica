@@ -1,4 +1,4 @@
-"""Configuración simple de logging."""
+"""Configuración de logging."""
 
 import logging
 import sys

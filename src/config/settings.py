@@ -8,11 +8,16 @@ from pydantic import Field
 from pydantic_settings import BaseSettings
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
-DATOS_DIR = BASE_DIR / "data"
+DATA_DIR = BASE_DIR / "data"
+DATOS_DIR = DATA_DIR
+ASSETS_DIR = BASE_DIR / "assets"
 OUTPUT_DIR = BASE_DIR / "output"
-OUTPUT_DIR.mkdir(exist_ok=True)
+
+ASSETS_DIR.mkdir(parents=True, exist_ok=True)
+OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
 MODELO_PATH = OUTPUT_DIR / "modelo_coeficientes.json"
+BACKTEST_PATH = OUTPUT_DIR / "metricas_backtest.json"
 FORECAST_PATH = OUTPUT_DIR / "forecast.csv"
 
 load_dotenv(BASE_DIR / ".env", override=False)
@@ -29,6 +34,7 @@ class Settings(BaseSettings):
     model_config = {"populate_by_name": True}
 
     def validate_llm_key(self) -> None:
+        """Valida que exista la clave correspondiente al proveedor LLM configurado."""
         provider = self.llm_model_id.split(":")[0]
         if provider == "google_genai" and not self.google_api_key:
             raise ValueError("Falta GOOGLE_API_KEY en .env")
@@ -36,6 +42,7 @@ class Settings(BaseSettings):
             raise ValueError("Falta OPENAI_API_KEY en .env")
 
     def apply_to_env(self) -> None:
+        """Exporta las claves al entorno para que LangChain las detecte."""
         if self.google_api_key:
             os.environ["GOOGLE_API_KEY"] = self.google_api_key
         if self.openai_api_key:
