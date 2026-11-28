@@ -17,7 +17,7 @@ from src.agent.prompt import SYSTEM_PROMPT
 logger = get_logger(__name__)
 
 
-_build_chat_model(model_id: str):
+def _build_chat_model(model_id: str):
     """Retorna AzureChatOpenAI con Entra ID si el prefijo es 'azure_openai:', o el string para LangChain."""
     if not model_id.startswith("azure_openai:"):
         return model_id
