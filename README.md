@@ -64,7 +64,8 @@ uv run python -m uvicorn src.agent.app:app --port 8501
 ├── src/
 │   ├── config/                    # settings.py (.env) y logger.py
 │   ├── pipeline/                  # analysis.py, forecast.py y main.py
-│   └── agent/                     # tools.py, agent.py, app.py (UI web) y static/
+│   ├── agent/                     # tools.py, agent.py y app.py (API + servidor UI)
+│   └── ui/                        # Interfaz web modular (index.html, styles.css, app.js)
 ├── docker/                        # Dockerfile multi-stage del Agente
 ├── docs/
 │   ├── 01-caso/                   # Enunciado original

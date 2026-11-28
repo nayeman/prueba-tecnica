@@ -65,7 +65,8 @@ Resolver de principio a fin el caso de consultoría ([`docs/01-caso/Caso consult
 ├── src/
 │   ├── config/               # settings.py (.env) y logger.py
 │   ├── pipeline/             # Limpieza, análisis, pronóstico y exportación
-│   └── agent/                # Herramientas, agente LangChain y UI web (Starlette)
+│   ├── agent/                # Herramientas, agente LangChain y servidor Starlette
+│   └── ui/                   # Interfaz web modular (index.html, styles.css, app.js)
 ├── docs/
 │   ├── 01-caso/              # Enunciado original (MD y PDF)
 │   ├── 03-informes/          # Informe final del caso
