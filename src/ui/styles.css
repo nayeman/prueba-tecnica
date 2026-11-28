@@ -1,0 +1,173 @@
+:root {
+  --bg: #f8fafc;
+  --panel: #ffffff;
+  --text: #0f172a;
+  --muted: #64748b;
+  --border: #e2e8f0;
+  --accent: #0f766e;
+  --accent-soft: #ccfbf1;
+  --user: #0f766e;
+  --user-text: #f8fafc;
+  --assistant: #ffffff;
+  --shadow: 0 1px 2px rgba(15, 23, 42, .06), 0 8px 24px rgba(15, 23, 42, .04);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0b1120;
+    --panel: #111827;
+    --text: #e5e7eb;
+    --muted: #94a3b8;
+    --border: #1f2937;
+    --accent: #2dd4bf;
+    --accent-soft: #042f2e;
+    --user: #0f766e;
+    --user-text: #f8fafc;
+    --assistant: #111827;
+    --shadow: 0 1px 2px rgba(0, 0, 0, .4);
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+}
+.app {
+  max-width: 860px;
+  margin: 0 auto;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  padding: 24px 18px 12px;
+  gap: 14px;
+}
+.topbar {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+h1 { font-size: 1.25rem; margin: 0; letter-spacing: -.02em; }
+.subtitle { margin: 4px 0 0; color: var(--muted); font-size: .85rem; }
+.topbar-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.chip {
+  font-size: .72rem;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent);
+}
+.ghost {
+  font: inherit;
+  font-size: .78rem;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+}
+.ghost:hover { border-color: var(--accent); }
+.chat {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 8px 2px 16px;
+  scroll-behavior: smooth;
+}
+.empty { margin: auto; text-align: center; max-width: 560px; padding: 32px 12px; }
+.empty-title { color: var(--muted); font-size: .95rem; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 16px; }
+.chip-btn {
+  font: inherit;
+  font-size: .8rem;
+  padding: 8px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  color: var(--text);
+  cursor: pointer;
+}
+.chip-btn:hover { border-color: var(--accent); color: var(--accent); }
+.msg { display: flex; }
+.msg.user { justify-content: flex-end; }
+.bubble {
+  max-width: 92%;
+  padding: 12px 14px;
+  border-radius: 14px;
+  line-height: 1.55;
+  font-size: .94rem;
+  box-shadow: var(--shadow);
+  overflow-wrap: anywhere;
+}
+.msg.user .bubble {
+  background: var(--user);
+  color: var(--user-text);
+  border-bottom-right-radius: 4px;
+}
+.msg.assistant .bubble {
+  background: var(--assistant);
+  border: 1px solid var(--border);
+  border-bottom-left-radius: 4px;
+}
+.bubble.loading { color: var(--muted); font-style: italic; }
+.bubble.error { border-color: #ef4444; color: #ef4444; }
+.bubble h3 { font-size: 1rem; margin: .2rem 0 .5rem; }
+.bubble p { margin: .45rem 0; }
+.bubble ul { margin: .4rem 0; padding-left: 1.2rem; }
+.bubble code {
+  background: color-mix(in srgb, var(--muted) 12%, transparent);
+  padding: 1px 4px;
+  border-radius: 4px;
+}
+.up { color: #15803d; font-weight: 600; }
+.down { color: #dc2626; font-weight: 600; }
+@media (prefers-color-scheme: dark) {
+  .up { color: #4ade80; }
+  .down { color: #f87171; }
+}
+.composer {
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 8px;
+  box-shadow: var(--shadow);
+}
+.composer textarea {
+  flex: 1;
+  resize: none;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: .94rem;
+  padding: 8px 6px;
+  max-height: 160px;
+}
+.composer button {
+  border: 0;
+  border-radius: 10px;
+  background: var(--accent);
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  font-size: .85rem;
+  padding: 10px 16px;
+  cursor: pointer;
+}
+.composer button:disabled { opacity: .5; cursor: not-allowed; }
+.disclaimer { text-align: center; color: var(--muted); font-size: .7rem; margin: 0 0 2px; }
+@media (max-width: 560px) {
+  .app { padding: 16px 12px 8px; }
+  .topbar-actions { width: 100%; justify-content: space-between; }
+  .bubble { max-width: 100%; }
+}

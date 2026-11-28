@@ -13,13 +13,14 @@ from uuid import uuid4
 from starlette.applications import Starlette
 from starlette.concurrency import run_in_threadpool
 from starlette.responses import FileResponse, JSONResponse
-from starlette.routing import Route
+from starlette.routing import Mount, Route
+from starlette.staticfiles import StaticFiles
 
 from src.agent.agent import construir_agente
 from src.config import get_logger, settings
 
 logger = get_logger(__name__)
-STATIC_DIR = Path(__file__).resolve().parent / "static"
+UI_DIR = Path(__file__).resolve().parent.parent / "ui"
 
 _agente = None
 _agente_lock = threading.Lock()
@@ -37,7 +38,7 @@ def _get_agente():
 
 async def index(request):
     """Entrega la página del chat."""
-    return FileResponse(STATIC_DIR / "index.html")
+    return FileResponse(UI_DIR / "index.html")
 
 
 async def health(request):
@@ -95,5 +96,6 @@ app = Starlette(
         Route("/health", health),
         Route("/config", config),
         Route("/chat", chat, methods=["POST"]),
+        Mount("/ui", app=StaticFiles(directory=UI_DIR), name="ui"),
     ]
 )

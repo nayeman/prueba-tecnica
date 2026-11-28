@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Consultor de Costos — Agente IA</title>
+  <link rel="stylesheet" href="/ui/styles.css">
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div>
+        <h1>🏗️ Consultor de Costos Operativos</h1>
+        <p class="subtitle">Equipo 1 y Equipo 2 · materias primas X, Y, Z · proyección a 6 meses</p>
+      </div>
+      <div class="topbar-actions">
+        <span id="status" class="chip">Cargando…</span>
+        <button id="new-chat" class="ghost" type="button">Nueva conversación</button>
+      </div>
+    </header>
+
+    <main id="chat" class="chat" aria-live="polite">
+      <section id="empty" class="empty">
+        <p class="empty-title">Pregunta por el pronóstico, los insumos o el riesgo presupuestal.</p>
+        <div class="chips">
+          <button class="chip-btn" type="button" data-prompt="¿Cuál es el costo estimado del Equipo 1 y Equipo 2 para los próximos 6 meses?">Pronóstico 6 meses</button>
+          <button class="chip-btn" type="button" data-prompt="¿Qué materias primas explican el costo de cada equipo y cuál es ruido?">¿Qué insumos explican?</button>
+          <button class="chip-btn" type="button" data-prompt="¿Cómo usamos los rangos de incertidumbre para planear compras y presupuesto?">Riesgo presupuestal</button>
+          <button class="chip-btn" type="button" data-prompt="¿Qué información externa tenemos sobre el mercado de las materias primas X, Y o Z?">Noticias de insumos</button>
+        </div>
+      </section>
+    </main>
+
+    <form id="composer" class="composer">
+      <textarea id="input" rows="1" placeholder="Ej. ¿Cuánto costará el Equipo 1 los próximos 6 meses?" aria-label="Escribe tu pregunta"></textarea>
+      <button id="send" type="submit">Enviar</button>
+    </form>
+    <p class="disclaimer">El agente de IA puede cometer errores. Verifica las cifras en los reportes oficiales antes de decidir.</p>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/dompurify@3/dist/purify.min.js"></script>
+  <script type="module" src="/ui/app.js"></script>
+</body>
+</html>
