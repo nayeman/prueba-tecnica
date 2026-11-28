@@ -53,7 +53,6 @@ uv run python -m uvicorn src.agent.app:app --port 8501
 
 ```text
 ├── AGENTS.md                      # Contexto y reglas del proyecto para agentes
-├── PLAN.md                        # Hoja de ruta detallada de ejecución
 ├── data/                          # Fuentes CSV (X, Y, Z, historico_equipos)
 ├── notebooks/
 │   ├── 01-analisis-exploratorio-eda.ipynb

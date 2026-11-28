@@ -56,7 +56,6 @@ Resolver de principio a fin el caso de consultoría ([`docs/01-caso/Caso consult
 
 ```text
 ├── AGENTS.md                 # Este documento (contexto y reglas para agentes)
-├── PLAN.md                   # Plan maestro paso a paso para completar la prueba
 ├── README.md                 # Guía rápida y resumen ejecutivo del repositorio
 ├── data/                     # CSVs fuente (X, Y, Z, historico_equipos)
 ├── notebooks/                # 01 EDA -> 02 Selección -> 03 Modelos y pronóstico
